@@ -1,11 +1,11 @@
 <?php
 /**
  * Configuration de la base de données
- * Supporte MySQL et PostgreSQL
+ * Supporte MySQL, PostgreSQL et SQLite
  */
 
-// Type de base de données: 'mysql' ou 'postgresql'
-define('DB_TYPE', 'postgresql');
+// Type de base de données: 'mysql', 'postgresql' ou 'sqlite'
+define('DB_TYPE', 'sqlite');
 
 // Configuration MySQL
 define('MYSQL_HOST', 'localhost');
@@ -20,6 +20,9 @@ define('PGSQL_PORT', '5432');
 define('PGSQL_DATABASE', 'lingocameroon');
 define('PGSQL_USERNAME', 'postgres');
 define('PGSQL_PASSWORD', '');
+
+// Configuration SQLite
+define('SQLITE_PATH', '/tmp/mboa.db');
 
 // Configuration de l'application
 define('APP_NAME', 'Mboa');
@@ -55,6 +58,8 @@ class Database {
                 $this->connectMySQL();
             } elseif (DB_TYPE === 'postgresql') {
                 $this->connectPostgreSQL();
+            } elseif (DB_TYPE === 'sqlite') {
+                $this->connectSQLite();
             } else {
                 throw new Exception("Type de base de données non supporté: " . DB_TYPE);
             }
@@ -80,6 +85,38 @@ class Database {
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         ];
         $this->connection = new PDO($dsn, PGSQL_USERNAME, PGSQL_PASSWORD, $options);
+    }
+
+    private function connectSQLite() {
+        $dbPath = SQLITE_PATH;
+
+        // Ensure the directory exists and is writable
+        $dir = dirname($dbPath);
+        if (!is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+
+        $dbExists = file_exists($dbPath);
+
+        $dsn = "sqlite:" . $dbPath;
+        $options = [
+            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        ];
+        $this->connection = new PDO($dsn, null, null, $options);
+
+        // Enable WAL mode for better concurrency and foreign key enforcement
+        $this->connection->exec('PRAGMA journal_mode=WAL');
+        $this->connection->exec('PRAGMA foreign_keys=ON');
+
+        // Bootstrap the schema on first run
+        if (!$dbExists) {
+            $initScript = __DIR__ . '/../database/init-sqlite.php';
+            if (file_exists($initScript)) {
+                require_once $initScript;
+                initSQLiteDatabase($this->connection);
+            }
+        }
     }
 
     public static function getInstance() {
@@ -123,6 +160,7 @@ class Database {
         if (DB_TYPE === 'postgresql' && $sequenceName) {
             return $this->connection->lastInsertId($sequenceName);
         }
+        // SQLite and MySQL use lastInsertId() without a sequence name
         return $this->connection->lastInsertId();
     }
 

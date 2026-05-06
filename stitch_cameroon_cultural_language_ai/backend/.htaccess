@@ -1,0 +1,22 @@
+Options -Indexes
+
+# Enable mod_rewrite for API routing
+RewriteEngine On
+
+# Allow direct access to existing files (PHP scripts, etc.)
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# Route bare endpoint names to their PHP files under api/
+# e.g. /backend/auth  → /backend/api/auth.php
+RewriteRule ^api/([a-zA-Z0-9_-]+)/?$ api/$1.php [QSA,L]
+
+# PHP settings — increase limits for file uploads
+php_value upload_max_filesize 5M
+php_value post_max_size 6M
+php_value max_execution_time 60
+
+# Security headers
+Header always set X-Content-Type-Options "nosniff"
+Header always set X-Frame-Options "SAMEORIGIN"
