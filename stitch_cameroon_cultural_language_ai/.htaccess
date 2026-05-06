@@ -1,0 +1,24 @@
+Options -Indexes
+
+# Enable mod_rewrite
+RewriteEngine On
+
+# Serve existing files and directories directly
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# Route /api/* requests to the backend
+RewriteRule ^api/(.*)$ backend/api/$1 [QSA,L]
+
+# Serve HTML pages for known frontend routes
+RewriteRule ^login$          login.html    [L]
+RewriteRule ^app$            app.html      [L]
+RewriteRule ^community$      community.html [L]
+RewriteRule ^library$        library.html  [L]
+RewriteRule ^live-practice$  live-practice.html [L]
+RewriteRule ^ai-tutor$       ai-tutor.html [L]
+RewriteRule ^code$           code.html     [L]
+
+# Default: serve index.html
+RewriteRule ^ index.html [L]
